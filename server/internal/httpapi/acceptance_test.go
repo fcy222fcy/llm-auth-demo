@@ -42,11 +42,12 @@ func TestMemberAdminMatrixAndAuthFlow(t *testing.T) {
 		t.Fatalf("register=%d", w.Code)
 	}
 	w = post("/api/auth/login", `{"username":"member","password":"password123"}`, "")
+	t.Logf("cookie %s=%s", w.Result().Cookies()[0].Name, w.Result().Cookies()[0].Value)
 	if w.Code != 200 {
 		t.Fatalf("login=%d", w.Code)
 	}
 	ck := w.Result().Cookies()[0]
-	for _, p := range []string{"/api/resource/a", "/api/resource/b"} {
+	for _, p := range []string{"/api/resources/a", "/api/resources/b"} {
 		q := httptest.NewRequest("GET", p, nil)
 		q.AddCookie(ck)
 		x := httptest.NewRecorder()
@@ -86,7 +87,7 @@ func TestAdminCookieLogoutAndExpiry(t *testing.T) {
 	if strings.Contains(w.Body.String(), raw.Value) {
 		t.Fatal("token in JSON")
 	}
-	for _, p := range []string{"/api/resource/a", "/api/resource/b"} {
+	for _, p := range []string{"/api/resources/a", "/api/resources/b"} {
 		x := httptest.NewRecorder()
 		z := httptest.NewRequest("GET", p, nil)
 		z.AddCookie(raw)
@@ -99,8 +100,8 @@ func TestAdminCookieLogoutAndExpiry(t *testing.T) {
 	_, digest, _ := auth.NewSessionToken()
 	s.Create(context.Background(), digest, 1, e)
 	x := httptest.NewRecorder()
-	z := httptest.NewRequest("GET", "/api/resource/a", nil)
-	z.AddCookie(&http.Cookie{Name: "session", Value: digest})
+	z := httptest.NewRequest("GET", "/api/resources/a", nil)
+	z.AddCookie(&http.Cookie{Name: "llm_auth_session", Value: digest})
 	r.ServeHTTP(x, z)
 	if x.Code != 401 {
 		t.Fatalf("expired=%d", x.Code)
@@ -113,7 +114,7 @@ func TestAdminCookieLogoutAndExpiry(t *testing.T) {
 		t.Fatalf("logout %d %s", y.Code, y.Header().Get("Set-Cookie"))
 	}
 	x = httptest.NewRecorder()
-	z = httptest.NewRequest("GET", "/api/resource/a", nil)
+	z = httptest.NewRequest("GET", "/api/resources/a", nil)
 	z.AddCookie(raw)
 	r.ServeHTTP(x, z)
 	if x.Code != 401 {

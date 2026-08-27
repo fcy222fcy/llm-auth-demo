@@ -16,11 +16,14 @@ type Dependencies struct {
 	Accounts     account.Service
 	CookieSecure bool
 	WebDistDir   string
+	AppEnv       string
+	SessionTTL   time.Duration
 }
 
 func NewRouter(d Dependencies) http.Handler {
 	r := gin.New()
 	r.Use(gin.Recovery())
+	r.Use(func(c *gin.Context) { c.Set("app_env", d.AppEnv); c.Next() })
 	r.GET("/api/health", func(c *gin.Context) { c.JSON(200, gin.H{"status": "ok"}) })
 	r.POST("/api/auth/register", func(c *gin.Context) {
 		if !sameOrigin(c) {
@@ -62,7 +65,7 @@ func NewRouter(d Dependencies) http.Handler {
 			return
 		}
 		c.SetSameSite(http.SameSiteStrictMode)
-		c.SetCookie("session", tok, 86400, "/", "", d.CookieSecure, true)
+		c.SetCookie("llm_auth_session", tok, int(d.SessionTTL.Seconds()), "/", "", d.CookieSecure, true)
 		c.JSON(200, gin.H{"username": u.Username, "role": u.Role})
 	})
 	r.GET("/api/auth/me", d.require(false), func(c *gin.Context) { u, _ := c.Get("user"); c.JSON(200, u) })
@@ -71,15 +74,15 @@ func NewRouter(d Dependencies) http.Handler {
 			c.JSON(403, gin.H{"code": "csrf_origin"})
 			return
 		}
-		if v, e := c.Cookie("session"); e == nil {
+		if v, e := c.Cookie("llm_auth_session"); e == nil {
 			_ = d.Accounts.Sessions.Delete(c, auth.DigestSessionToken(v))
 		}
 		c.SetSameSite(http.SameSiteStrictMode)
-		c.SetCookie("session", "", -1, "/", "", d.CookieSecure, true)
+		c.SetCookie("llm_auth_session", "", -1, "/", "", d.CookieSecure, true)
 		c.Status(204)
 	})
-	r.GET("/api/resource/a", d.require(false), func(c *gin.Context) { c.JSON(200, gin.H{"resource": "A"}) })
-	r.GET("/api/resource/b", d.require(true), func(c *gin.Context) { c.JSON(200, gin.H{"resource": "B"}) })
+	r.GET("/api/resources/a", d.require(false), func(c *gin.Context) { c.JSON(200, gin.H{"resource": "A"}) })
+	r.GET("/api/resources/b", d.require(true), func(c *gin.Context) { c.JSON(200, gin.H{"resource": "B"}) })
 	if d.WebDistDir != "" {
 		r.Static("/assets", d.WebDistDir+"/assets")
 		r.NoRoute(func(c *gin.Context) {
@@ -95,11 +98,14 @@ func NewRouter(d Dependencies) http.Handler {
 }
 func sameOrigin(c *gin.Context) bool {
 	o := c.GetHeader("Origin")
-	return o == "" || o == "http://"+c.Request.Host || o == "https://"+c.Request.Host
+	if o == "" {
+		return c.GetString("app_env") == "test" || c.GetString("app_env") == ""
+	}
+	return o == "http://"+c.Request.Host || o == "https://"+c.Request.Host
 }
 func (d Dependencies) require(admin bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		v, e := c.Cookie("session")
+		v, e := c.Cookie("llm_auth_session")
 		if e != nil {
 			c.JSON(401, gin.H{"code": "unauthorized"})
 			c.Abort()

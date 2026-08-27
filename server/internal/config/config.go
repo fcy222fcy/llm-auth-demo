@@ -7,6 +7,7 @@ import (
 )
 
 type Config struct {
+	AppEnv                                                        string
 	Addr, DatabasePath, WebDistDir                                string
 	CookieSecure                                                  bool
 	SessionTTL, LLMTimeout                                        time.Duration
@@ -14,7 +15,7 @@ type Config struct {
 }
 
 func Load() (Config, error) {
-	c := Config{Addr: env("APP_ADDR", ":8080"), DatabasePath: env("DATABASE_PATH", "./data/app.db"), WebDistDir: env("WEB_DIST_DIR", "../web/dist"), SessionTTL: 24 * time.Hour, LLMTimeout: 8 * time.Second}
+	c := Config{AppEnv: env("APP_ENV", "production"), Addr: env("APP_ADDR", ":8080"), DatabasePath: env("DATABASE_PATH", "./data/app.db"), WebDistDir: env("WEB_DIST_DIR", "../web/dist"), SessionTTL: 24 * time.Hour, LLMTimeout: 8 * time.Second}
 	var e error
 	if v := os.Getenv("SESSION_TTL"); v != "" {
 		c.SessionTTL, e = time.ParseDuration(v)

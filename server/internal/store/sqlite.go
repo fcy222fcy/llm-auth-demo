@@ -4,11 +4,20 @@ import (
 	"context"
 	"database/sql"
 	_ "modernc.org/sqlite"
+	"os"
+	"path/filepath"
 )
 
 var ErrNotFound = sql.ErrNoRows
 
 func Open(ctx context.Context, path string) (*sql.DB, error) {
+	if len(path) > 0 && path[0] != ':' {
+		if dir := filepath.Dir(path); dir != "." {
+			if err := os.MkdirAll(dir, 0700); err != nil {
+				return nil, err
+			}
+		}
+	}
 	db, e := sql.Open("sqlite", path)
 	if e != nil {
 		return nil, e
