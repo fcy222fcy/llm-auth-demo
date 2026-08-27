@@ -7,12 +7,14 @@ import (
 	"llm-auth-demo/server/internal/domain"
 	"llm-auth-demo/server/internal/store"
 	"net/http"
+	"os"
 	"time"
 )
 
 type Dependencies struct {
 	Accounts     account.Service
 	CookieSecure bool
+	WebDistDir   string
 }
 
 func NewRouter(d Dependencies) http.Handler {
@@ -62,6 +64,17 @@ func NewRouter(d Dependencies) http.Handler {
 	})
 	r.GET("/api/resource/a", d.require(false), func(c *gin.Context) { c.JSON(200, gin.H{"resource": "A"}) })
 	r.GET("/api/resource/b", d.require(true), func(c *gin.Context) { c.JSON(200, gin.H{"resource": "B"}) })
+	if d.WebDistDir != "" {
+		r.Static("/assets", d.WebDistDir+"/assets")
+		r.NoRoute(func(c *gin.Context) {
+			p := d.WebDistDir + "/index.html"
+			if _, e := os.Stat(p); e == nil {
+				c.File(p)
+			} else {
+				c.Status(404)
+			}
+		})
+	}
 	return r
 }
 func (d Dependencies) require(admin bool) gin.HandlerFunc {

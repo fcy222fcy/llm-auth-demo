@@ -1,0 +1,1 @@
+import {reactive} from 'vue';import {api} from '../api/client';export const session=reactive<{user:any;loading:boolean}>({user:null,loading:true});export async function restore(){try{session.user=await api<any>('/auth/me')}catch{session.user=null}finally{session.loading=false}}export function logout(){return api('/auth/logout',{method:'POST'}).then(()=>session.user=null)}

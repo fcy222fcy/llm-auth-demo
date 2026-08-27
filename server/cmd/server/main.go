@@ -32,6 +32,6 @@ func main() {
 		log.Fatal(e)
 	}
 	svc := account.Service{Users: users, Sessions: store.SessionRepository{DB: db}, Moderator: m, TTL: c.SessionTTL}
-	s := &http.Server{Addr: c.Addr, Handler: httpapi.NewRouter(httpapi.Dependencies{Accounts: svc, CookieSecure: c.CookieSecure}), ReadHeaderTimeout: 5 * time.Second}
+	s := &http.Server{Addr: c.Addr, Handler: httpapi.NewRouter(httpapi.Dependencies{Accounts: svc, CookieSecure: c.CookieSecure, WebDistDir: c.WebDistDir}), ReadHeaderTimeout: 5 * time.Second}
 	log.Fatal(s.ListenAndServe())
 }
