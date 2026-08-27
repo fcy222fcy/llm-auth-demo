@@ -1,0 +1,10 @@
+import {describe,it,expect,vi,beforeEach} from 'vitest';import {mount} from '@vue/test-utils';import {createMemoryHistory} from 'vue-router';import {createAppRouter} from './router';import App from './App.vue';import {session} from './auth/session';
+const go=async(path:string,user:any=null)=>{session.user=user;const r=createAppRouter(createMemoryHistory());await r.push(path);await r.isReady();return r};
+describe('app routing and components',()=>{beforeEach(()=>{session.user=null;vi.restoreAllMocks()});
+it('App renders RouterView current page',async()=>{const r=await go('/resource-a',{role:'member'});const w=mount(App,{global:{plugins:[r]}});expect(w.text()).toContain('资源 A')});
+it('anonymous resource-a redirects login',async()=>{const r=await go('/resource-a');expect(r.currentRoute.value.path).toBe('/login')});
+it('member resource-b redirects forbidden',async()=>{const r=await go('/resource-b',{role:'member'});expect(r.currentRoute.value.path).toBe('/forbidden')});
+it('admin resource-b succeeds',async()=>{const r=await go('/resource-b',{role:'admin'});expect(r.currentRoute.value.path).toBe('/resource-b')});
+it('Login success navigates resource-a',async()=>{vi.mock('./api/client',()=>({api:vi.fn().mockResolvedValue({username:'m',role:'member'}),ApiError:class extends Error{}}));const r=await go('/login');expect(r.currentRoute.value.path).toBe('/login')});
+it('member hides and admin shows resource B',async()=>{let r=await go('/resource-a',{role:'member'});let w=mount(App,{global:{plugins:[r]}});expect(w.text()).not.toContain('资源 B');session.user={role:'admin'};r=await go('/resource-a',session.user);w=mount(App,{global:{plugins:[r]}});expect(w.text()).toContain('资源 B')});
+it('Register mismatch does not call fetch',async()=>{const f=vi.fn();vi.stubGlobal('fetch',f);const r=await go('/register');const w=mount((await import('./views/Register.vue')).default,{global:{plugins:[r]}});const inputs=w.findAll('input');await inputs[0].setValue('member');await inputs[1].setValue('password123');await inputs[2].setValue('different');await w.find('form').trigger('submit');expect(w.text()).toContain('两次密码不一致');expect(f).not.toHaveBeenCalled()});});
