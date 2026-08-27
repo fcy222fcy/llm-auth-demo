@@ -34,7 +34,7 @@ func (s Service) Register(c context.Context, name, pw string) (domain.User, erro
 		return domain.User{}, e
 	}
 	if !d.Allowed {
-		return domain.User{}, fmt.Errorf("moderation rejected")
+		return domain.User{}, moderation.ErrRejected
 	}
 	h, e := auth.HashPassword(pw)
 	if e != nil {

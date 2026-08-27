@@ -1,0 +1,1 @@
+import {expect,it,vi} from 'vitest';import {restore,session} from './session';it('clears session when restore fails',async()=>{vi.stubGlobal('fetch',vi.fn().mockRejectedValue(new Error()));session.user={x:1};await restore();expect(session.user).toBeNull();vi.unstubAllGlobals()})

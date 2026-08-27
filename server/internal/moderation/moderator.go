@@ -1,6 +1,11 @@
 package moderation
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+var ErrRejected = errors.New("moderation rejected")
 
 type Decision struct {
 	Allowed          bool

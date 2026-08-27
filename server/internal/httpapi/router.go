@@ -5,6 +5,7 @@ import (
 	"llm-auth-demo/server/internal/account"
 	"llm-auth-demo/server/internal/auth"
 	"llm-auth-demo/server/internal/domain"
+	"llm-auth-demo/server/internal/moderation"
 	"llm-auth-demo/server/internal/store"
 	"net/http"
 	"os"
@@ -22,6 +23,10 @@ func NewRouter(d Dependencies) http.Handler {
 	r.Use(gin.Recovery())
 	r.GET("/api/health", func(c *gin.Context) { c.JSON(200, gin.H{"status": "ok"}) })
 	r.POST("/api/auth/register", func(c *gin.Context) {
+		if !sameOrigin(c) {
+			c.JSON(403, gin.H{"code": "csrf_origin"})
+			return
+		}
 		var in struct{ Username, Password string }
 		if c.BindJSON(&in) != nil {
 			c.JSON(400, gin.H{"code": "invalid_request"})
@@ -33,12 +38,19 @@ func NewRouter(d Dependencies) http.Handler {
 			if e == store.ErrUsernameExists {
 				code = 409
 			}
+			if e == moderation.ErrRejected {
+				code = 422
+			}
 			c.JSON(code, gin.H{"code": "registration_failed", "message": e.Error()})
 			return
 		}
 		c.JSON(201, gin.H{"id": u.ID, "username": u.Username, "role": u.Role})
 	})
 	r.POST("/api/auth/login", func(c *gin.Context) {
+		if !sameOrigin(c) {
+			c.JSON(403, gin.H{"code": "csrf_origin"})
+			return
+		}
 		var in struct{ Username, Password string }
 		if c.BindJSON(&in) != nil {
 			c.JSON(400, gin.H{"code": "invalid_request"})
@@ -56,6 +68,10 @@ func NewRouter(d Dependencies) http.Handler {
 	})
 	r.GET("/api/auth/me", d.require(false), func(c *gin.Context) { u, _ := c.Get("user"); c.JSON(200, u) })
 	r.POST("/api/auth/logout", func(c *gin.Context) {
+		if !sameOrigin(c) {
+			c.JSON(403, gin.H{"code": "csrf_origin"})
+			return
+		}
 		if v, e := c.Cookie("session"); e == nil {
 			_ = d.Accounts.Sessions.Delete(c, auth.DigestSessionToken(v))
 		}
@@ -76,6 +92,10 @@ func NewRouter(d Dependencies) http.Handler {
 		})
 	}
 	return r
+}
+func sameOrigin(c *gin.Context) bool {
+	o := c.GetHeader("Origin")
+	return o == "" || o == "http://"+c.Request.Host || o == "https://"+c.Request.Host
 }
 func (d Dependencies) require(admin bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
