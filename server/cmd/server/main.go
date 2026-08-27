@@ -10,6 +10,8 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 )
 
@@ -33,5 +35,17 @@ func main() {
 	}
 	svc := account.Service{Users: users, Sessions: store.SessionRepository{DB: db}, Moderator: m, TTL: c.SessionTTL}
 	s := &http.Server{Addr: c.Addr, Handler: httpapi.NewRouter(httpapi.Dependencies{Accounts: svc, CookieSecure: c.CookieSecure, WebDistDir: c.WebDistDir, AppEnv: c.AppEnv, SessionTTL: c.SessionTTL}), ReadHeaderTimeout: 5 * time.Second}
-	log.Fatal(s.ListenAndServe())
+	go func() {
+		if err := s.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatal(err)
+		}
+	}()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	<-ctx.Done()
+	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := s.Shutdown(shutdown); err != nil {
+		log.Print(err)
+	}
 }

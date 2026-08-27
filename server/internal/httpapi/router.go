@@ -44,7 +44,14 @@ func NewRouter(d Dependencies) http.Handler {
 			if e == moderation.ErrRejected {
 				code = 422
 			}
-			c.JSON(code, gin.H{"code": "registration_failed", "message": e.Error()})
+			msg := "registration unavailable"
+			if code == 409 {
+				msg = "username already exists"
+			}
+			if code == 422 {
+				msg = "username rejected by community policy"
+			}
+			c.JSON(code, gin.H{"code": "registration_failed", "message": msg})
 			return
 		}
 		c.JSON(201, gin.H{"id": u.ID, "username": u.Username, "role": u.Role})

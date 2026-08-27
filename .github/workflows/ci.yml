@@ -8,6 +8,9 @@ jobs:
       - uses: actions/setup-go@v5
         with: {go-version: '1.24'}
       - run: cd server && go test ./...
+      - run: cd server && go vet ./...
+      - run: cd server && go build -o /tmp/llm-auth-demo ./cmd/server
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
       - run: cd web && npm install && npm run build
+      - run: cd web && npm test -- --run

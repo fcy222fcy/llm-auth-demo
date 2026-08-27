@@ -6,6 +6,7 @@ import (
 )
 
 var ErrRejected = errors.New("moderation rejected")
+var ErrInvalidResponse = errors.New("invalid moderation response")
 
 type Decision struct {
 	Allowed          bool

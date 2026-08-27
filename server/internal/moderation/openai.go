@@ -42,8 +42,16 @@ func (c Client) Moderate(ctx context.Context, name string) (Decision, error) {
 		return Decision{}, fmt.Errorf("invalid moderation response")
 	}
 	var d Decision
-	if json.Unmarshal([]byte(out.Choices[0].Message.Content), &d) != nil {
-		return Decision{}, fmt.Errorf("invalid moderation json")
+	if json.Unmarshal([]byte(out.Choices[0].Message.Content), &d) != nil || !valid(d) {
+		return Decision{}, ErrInvalidResponse
 	}
 	return d, nil
+}
+func valid(d Decision) bool {
+	switch d.Category {
+	case "none", "hate", "sexual", "violence", "illegal", "impersonation", "harassment", "spam":
+	default:
+		return false
+	}
+	return d.Category == "none" && d.Allowed || d.Category != "none" && !d.Allowed
 }
