@@ -1,1 +1,2 @@
-<template><main><h1>LLM 登录与授权 Demo</h1><p>登录后访问社区资源。</p></main></template>
+<script setup lang="ts">import AppShell from './components/AppShell.vue'</script>
+<template><AppShell /></template>

@@ -1,1 +1,1 @@
-{"scripts":{"dev":"vite","build":"vite build","test":"vitest run"},"dependencies":{"@vitejs/plugin-vue":"latest","vite":"latest","typescript":"latest","vue":"latest","vue-router":"latest","vitest":"latest","jsdom":"latest"},"devDependencies":{}}
+{"type":"module","scripts":{"dev":"vite","build":"vite build","test":"vitest run"},"dependencies":{"vue":"latest","vue-router":"latest"},"devDependencies":{"@vitejs/plugin-vue":"latest","vite":"latest","typescript":"latest","vitest":"latest","jsdom":"latest","@vue/test-utils":"latest"}}
