@@ -12,5 +12,6 @@ jobs:
       - run: cd server && go build -o /tmp/llm-auth-demo ./cmd/server
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: cd web && npm install && npm run build
+      - run: cd web && npm ci
+      - run: cd web && npm run build
       - run: cd web && npm test -- --run

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"errors"
 	"github.com/gin-gonic/gin"
 	"llm-auth-demo/server/internal/account"
 	"llm-auth-demo/server/internal/auth"
@@ -27,17 +28,20 @@ func NewRouter(d Dependencies) http.Handler {
 	r.GET("/api/health", func(c *gin.Context) { c.JSON(200, gin.H{"status": "ok"}) })
 	r.POST("/api/auth/register", func(c *gin.Context) {
 		if !sameOrigin(c) {
-			c.JSON(403, gin.H{"code": "csrf_origin"})
+			errResp(c, 403, "csrf_origin", "请求来源不合法")
 			return
 		}
 		var in struct{ Username, Password string }
 		if c.BindJSON(&in) != nil {
-			c.JSON(400, gin.H{"code": "invalid_request"})
+			errResp(c, 400, "invalid_request", "请求格式错误")
 			return
 		}
 		u, e := d.Accounts.Register(c, in.Username, in.Password)
 		if e != nil {
 			code := 503
+			if errors.Is(e, account.ErrInvalidInput) {
+				code = 400
+			}
 			if e == store.ErrUsernameExists {
 				code = 409
 			}
@@ -51,24 +55,32 @@ func NewRouter(d Dependencies) http.Handler {
 			if code == 422 {
 				msg = "username rejected by community policy"
 			}
-			c.JSON(code, gin.H{"code": "registration_failed", "message": msg})
+			if code == 400 {
+				errResp(c, 400, "invalid_input", "请求字段不合法")
+			} else if code == 409 {
+				errResp(c, 409, "username_exists", msg)
+			} else if code == 422 {
+				errResp(c, 422, "moderation_rejected", msg)
+			} else {
+				errResp(c, 503, "moderation_unavailable", msg)
+			}
 			return
 		}
 		c.JSON(201, gin.H{"id": u.ID, "username": u.Username, "role": u.Role})
 	})
 	r.POST("/api/auth/login", func(c *gin.Context) {
 		if !sameOrigin(c) {
-			c.JSON(403, gin.H{"code": "csrf_origin"})
+			errResp(c, 403, "csrf_origin", "请求来源不合法")
 			return
 		}
 		var in struct{ Username, Password string }
 		if c.BindJSON(&in) != nil {
-			c.JSON(400, gin.H{"code": "invalid_request"})
+			errResp(c, 400, "invalid_request", "请求格式错误")
 			return
 		}
 		tok, u, e := d.Accounts.Login(c, in.Username, in.Password)
 		if e != nil {
-			c.JSON(401, gin.H{"code": "invalid_credentials", "message": "invalid credentials"})
+			errResp(c, 401, "invalid_credentials", "用户名或密码错误")
 			return
 		}
 		c.SetSameSite(http.SameSiteStrictMode)
@@ -78,7 +90,7 @@ func NewRouter(d Dependencies) http.Handler {
 	r.GET("/api/auth/me", d.require(false), func(c *gin.Context) { u, _ := c.Get("user"); c.JSON(200, u) })
 	r.POST("/api/auth/logout", func(c *gin.Context) {
 		if !sameOrigin(c) {
-			c.JSON(403, gin.H{"code": "csrf_origin"})
+			errResp(c, 403, "csrf_origin", "请求来源不合法")
 			return
 		}
 		if v, e := c.Cookie("llm_auth_session"); e == nil {
