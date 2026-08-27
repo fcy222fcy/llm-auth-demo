@@ -23,7 +23,7 @@ func TestMemberAdminMatrixAndAuthFlow(t *testing.T) {
 	u := store.UserRepository{DB: db}
 	s := store.SessionRepository{DB: db}
 	svc := account.Service{Users: u, Sessions: s, Moderator: moderation.Fake{}, TTL: time.Hour}
-	r := NewRouter(Dependencies{Accounts: svc, CookieSecure: true})
+	r := NewRouter(Dependencies{Accounts: svc, CookieSecure: true, AppEnv: "test", SessionTTL: time.Hour})
 	post := func(path, body string, origin string) *httptest.ResponseRecorder {
 		q := httptest.NewRequest("POST", path, strings.NewReader(body))
 		q.Header.Set("Content-Type", "application/json")
@@ -72,7 +72,7 @@ func TestAdminCookieLogoutAndExpiry(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := account.Service{Users: u, Sessions: s, Moderator: moderation.Fake{}, TTL: time.Hour}
-	r := NewRouter(Dependencies{Accounts: svc, CookieSecure: true})
+	r := NewRouter(Dependencies{Accounts: svc, CookieSecure: true, AppEnv: "test", SessionTTL: time.Hour})
 	q := httptest.NewRequest("POST", "/api/auth/login", strings.NewReader(`{"username":"root","password":"admin-password"}`))
 	q.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()

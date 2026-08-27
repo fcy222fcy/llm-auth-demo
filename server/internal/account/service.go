@@ -2,6 +2,7 @@ package account
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"llm-auth-demo/server/internal/auth"
 	"llm-auth-demo/server/internal/domain"
@@ -10,6 +11,8 @@ import (
 	"strings"
 	"time"
 )
+
+var ErrInvalidInput = errors.New("invalid input")
 
 type Service struct {
 	Users     store.UserRepository
@@ -21,10 +24,10 @@ type Service struct {
 func (s Service) Register(c context.Context, name, pw string) (domain.User, error) {
 	name = strings.TrimSpace(name)
 	if len([]rune(name)) < 3 || len([]rune(name)) > 20 {
-		return domain.User{}, fmt.Errorf("invalid username")
+		return domain.User{}, ErrInvalidInput
 	}
 	if len([]byte(pw)) < 10 || len([]byte(pw)) > 128 {
-		return domain.User{}, fmt.Errorf("invalid password")
+		return domain.User{}, ErrInvalidInput
 	}
 	if _, e := s.Users.ByUsername(c, name); e == nil {
 		return domain.User{}, store.ErrUsernameExists

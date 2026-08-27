@@ -106,26 +106,29 @@ func NewRouter(d Dependencies) http.Handler {
 func sameOrigin(c *gin.Context) bool {
 	o := c.GetHeader("Origin")
 	if o == "" {
-		return c.GetString("app_env") == "test" || c.GetString("app_env") == ""
+		return c.GetString("app_env") == "test"
 	}
 	return o == "http://"+c.Request.Host || o == "https://"+c.Request.Host
+}
+func errResp(c *gin.Context, status int, code, message string) {
+	c.JSON(status, gin.H{"error": gin.H{"code": code, "message": message}})
 }
 func (d Dependencies) require(admin bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		v, e := c.Cookie("llm_auth_session")
 		if e != nil {
-			c.JSON(401, gin.H{"code": "unauthorized"})
+			errResp(c, 401, "unauthorized", "请先登录")
 			c.Abort()
 			return
 		}
 		u, e := d.Accounts.Sessions.UserByDigest(c, auth.DigestSessionToken(v), time.Now())
 		if e != nil {
-			c.JSON(401, gin.H{"code": "unauthorized"})
+			errResp(c, 401, "unauthorized", "请先登录")
 			c.Abort()
 			return
 		}
 		if admin && u.Role != domain.RoleAdmin {
-			c.JSON(403, gin.H{"code": "forbidden"})
+			errResp(c, 403, "forbidden", "没有访问权限")
 			c.Abort()
 			return
 		}

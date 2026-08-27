@@ -11,6 +11,7 @@ RUN cd server && go mod download && CGO_ENABLED=0 go build -o /out/llm-auth-demo
 FROM alpine:3.20
 RUN addgroup -S app && adduser -S app -G app
 WORKDIR /app
+ENV WEB_DIST_DIR=/app/web/dist
 COPY --from=build /out/llm-auth-demo ./llm-auth-demo
 COPY --from=web /src/web/dist ./web/dist
 RUN chown -R app:app /app

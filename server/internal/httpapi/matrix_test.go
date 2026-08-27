@@ -18,7 +18,7 @@ func TestAnonymousResourcesUnauthorized(t *testing.T) {
 	}
 	defer db.Close()
 	svc := account.Service{Users: store.UserRepository{DB: db}, Sessions: store.SessionRepository{DB: db}, Moderator: moderation.Fake{}, TTL: time.Hour}
-	r := NewRouter(Dependencies{Accounts: svc})
+	r := NewRouter(Dependencies{Accounts: svc, AppEnv: "test"})
 	for _, p := range []string{"/api/resources/a", "/api/resources/b"} {
 		q := httptest.NewRequest("GET", p, nil)
 		w := httptest.NewRecorder()
