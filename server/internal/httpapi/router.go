@@ -61,8 +61,7 @@ func NewRouter(d Dependencies) http.Handler {
 			c.JSON(401, gin.H{"code": "invalid_credentials", "message": "invalid credentials"})
 			return
 		}
-		httpOnly := true
-		_ = httpOnly
+		c.SetSameSite(http.SameSiteStrictMode)
 		c.SetCookie("session", tok, 86400, "/", "", d.CookieSecure, true)
 		c.JSON(200, gin.H{"username": u.Username, "role": u.Role})
 	})
@@ -75,6 +74,7 @@ func NewRouter(d Dependencies) http.Handler {
 		if v, e := c.Cookie("session"); e == nil {
 			_ = d.Accounts.Sessions.Delete(c, auth.DigestSessionToken(v))
 		}
+		c.SetSameSite(http.SameSiteStrictMode)
 		c.SetCookie("session", "", -1, "/", "", d.CookieSecure, true)
 		c.Status(204)
 	})

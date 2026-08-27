@@ -1,5 +1,20 @@
 # LLM Auth Demo Implementation Plan
 
+## Execution status (2026-08-27)
+
+- [x] Local scaffold, Git main branch, Go health slice
+- [x] Configuration, SQLite schema, users, password and sessions
+- [x] Fake/OpenAI-compatible moderation client and tests
+- [x] Account registration/login, admin seed, HTTP authorization and Cookie tests
+- [x] Vue login/register/resource/403 shell, router guard, API/session tests
+- [x] Dockerfile, CI, README and moderation notes
+- [x] Go tests, vet, frontend tests/build, diff and secret scan
+- [ ] Docker image build — blocked: Docker Desktop Linux daemon pipe unavailable
+- [ ] Go race test — blocked: local CGO compiler gcc unavailable
+- [ ] Browser/375px visual acceptance — handoff to root conversation
+- [ ] Real LLM smoke test — blocked: no real provider credentials supplied
+- [ ] GitHub remote creation/push — blocked: connector has no create-repository tool and gh is unavailable
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 在 `E:\goCode\llm-auth-demo` 建成一个 Go + Vue 3 的登录/授权 Demo，普通注册用户只能访问资源 A，环境变量初始化的管理员可以访问 A/B，注册用户名必须经过 OpenAI 兼容 LLM 审核。

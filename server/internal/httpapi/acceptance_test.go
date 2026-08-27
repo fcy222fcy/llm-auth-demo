@@ -62,3 +62,61 @@ func TestMemberAdminMatrixAndAuthFlow(t *testing.T) {
 	_ = auth.CheckPassword
 	_ = domain.RoleMember
 }
+
+func TestAdminCookieLogoutAndExpiry(t *testing.T) {
+	db, _ := store.Open(context.Background(), "file:admin?mode=memory&cache=shared")
+	defer db.Close()
+	u, s := store.UserRepository{DB: db}, store.SessionRepository{DB: db}
+	if err := account.EnsureAdmin(context.Background(), u, "root", "admin-password"); err != nil {
+		t.Fatal(err)
+	}
+	svc := account.Service{Users: u, Sessions: s, Moderator: moderation.Fake{}, TTL: time.Hour}
+	r := NewRouter(Dependencies{Accounts: svc, CookieSecure: true})
+	q := httptest.NewRequest("POST", "/api/auth/login", strings.NewReader(`{"username":"root","password":"admin-password"}`))
+	q.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, q)
+	if w.Code != 200 {
+		t.Fatalf("login=%d", w.Code)
+	}
+	raw := w.Result().Cookies()[0]
+	if !raw.HttpOnly || !raw.Secure || !strings.Contains(w.Header().Get("Set-Cookie"), "SameSite=Strict") {
+		t.Fatalf("cookie flags missing: %s", w.Header().Get("Set-Cookie"))
+	}
+	if strings.Contains(w.Body.String(), raw.Value) {
+		t.Fatal("token in JSON")
+	}
+	for _, p := range []string{"/api/resource/a", "/api/resource/b"} {
+		x := httptest.NewRecorder()
+		z := httptest.NewRequest("GET", p, nil)
+		z.AddCookie(raw)
+		r.ServeHTTP(x, z)
+		if x.Code != 200 {
+			t.Fatalf("admin %s=%d", p, x.Code)
+		}
+	}
+	e := time.Now().Add(-time.Minute)
+	_, digest, _ := auth.NewSessionToken()
+	s.Create(context.Background(), digest, 1, e)
+	x := httptest.NewRecorder()
+	z := httptest.NewRequest("GET", "/api/resource/a", nil)
+	z.AddCookie(&http.Cookie{Name: "session", Value: digest})
+	r.ServeHTTP(x, z)
+	if x.Code != 401 {
+		t.Fatalf("expired=%d", x.Code)
+	}
+	l := httptest.NewRequest("POST", "/api/auth/logout", nil)
+	l.AddCookie(raw)
+	y := httptest.NewRecorder()
+	r.ServeHTTP(y, l)
+	if y.Code != 204 || !strings.Contains(y.Header().Get("Set-Cookie"), "Max-Age=0") {
+		t.Fatalf("logout %d %s", y.Code, y.Header().Get("Set-Cookie"))
+	}
+	x = httptest.NewRecorder()
+	z = httptest.NewRequest("GET", "/api/resource/a", nil)
+	z.AddCookie(raw)
+	r.ServeHTTP(x, z)
+	if x.Code != 401 {
+		t.Fatalf("after logout=%d", x.Code)
+	}
+}
