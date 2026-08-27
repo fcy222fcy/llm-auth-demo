@@ -1,0 +1,89 @@
+package httpapi
+
+import (
+	"github.com/gin-gonic/gin"
+	"llm-auth-demo/server/internal/account"
+	"llm-auth-demo/server/internal/auth"
+	"llm-auth-demo/server/internal/domain"
+	"llm-auth-demo/server/internal/store"
+	"net/http"
+	"time"
+)
+
+type Dependencies struct {
+	Accounts     account.Service
+	CookieSecure bool
+}
+
+func NewRouter(d Dependencies) http.Handler {
+	r := gin.New()
+	r.Use(gin.Recovery())
+	r.GET("/api/health", func(c *gin.Context) { c.JSON(200, gin.H{"status": "ok"}) })
+	r.POST("/api/auth/register", func(c *gin.Context) {
+		var in struct{ Username, Password string }
+		if c.BindJSON(&in) != nil {
+			c.JSON(400, gin.H{"code": "invalid_request"})
+			return
+		}
+		u, e := d.Accounts.Register(c, in.Username, in.Password)
+		if e != nil {
+			code := 503
+			if e == store.ErrUsernameExists {
+				code = 409
+			}
+			c.JSON(code, gin.H{"code": "registration_failed", "message": e.Error()})
+			return
+		}
+		c.JSON(201, gin.H{"id": u.ID, "username": u.Username, "role": u.Role})
+	})
+	r.POST("/api/auth/login", func(c *gin.Context) {
+		var in struct{ Username, Password string }
+		if c.BindJSON(&in) != nil {
+			c.JSON(400, gin.H{"code": "invalid_request"})
+			return
+		}
+		tok, u, e := d.Accounts.Login(c, in.Username, in.Password)
+		if e != nil {
+			c.JSON(401, gin.H{"code": "invalid_credentials", "message": "invalid credentials"})
+			return
+		}
+		httpOnly := true
+		_ = httpOnly
+		c.SetCookie("session", tok, 86400, "/", "", d.CookieSecure, true)
+		c.JSON(200, gin.H{"username": u.Username, "role": u.Role})
+	})
+	r.GET("/api/auth/me", d.require(false), func(c *gin.Context) { u, _ := c.Get("user"); c.JSON(200, u) })
+	r.POST("/api/auth/logout", func(c *gin.Context) {
+		if v, e := c.Cookie("session"); e == nil {
+			_ = d.Accounts.Sessions.Delete(c, auth.DigestSessionToken(v))
+		}
+		c.SetCookie("session", "", -1, "/", "", d.CookieSecure, true)
+		c.Status(204)
+	})
+	r.GET("/api/resource/a", d.require(false), func(c *gin.Context) { c.JSON(200, gin.H{"resource": "A"}) })
+	r.GET("/api/resource/b", d.require(true), func(c *gin.Context) { c.JSON(200, gin.H{"resource": "B"}) })
+	return r
+}
+func (d Dependencies) require(admin bool) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		v, e := c.Cookie("session")
+		if e != nil {
+			c.JSON(401, gin.H{"code": "unauthorized"})
+			c.Abort()
+			return
+		}
+		u, e := d.Accounts.Sessions.UserByDigest(c, auth.DigestSessionToken(v), time.Now())
+		if e != nil {
+			c.JSON(401, gin.H{"code": "unauthorized"})
+			c.Abort()
+			return
+		}
+		if admin && u.Role != domain.RoleAdmin {
+			c.JSON(403, gin.H{"code": "forbidden"})
+			c.Abort()
+			return
+		}
+		c.Set("user", gin.H{"id": u.ID, "username": u.Username, "role": u.Role})
+		c.Next()
+	}
+}
