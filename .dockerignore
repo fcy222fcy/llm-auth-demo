@@ -1,0 +1,43 @@
+# ============================================
+# Git / IDE
+# ============================================
+.git
+.gitignore
+.idea
+.vscode
+*.swp
+*.swo
+*.iml
+
+# ============================================
+# Frontend: dependencies and build artifacts
+# ============================================
+web/node_modules
+web/dist
+
+# ============================================
+# Backend / data: local caches and databases
+# ============================================
+server/.cache
+server/data
+data
+*.db
+
+# ============================================
+# Environment variables and secrets
+# ============================================
+.env
+.env.*
+deploy
+
+# ============================================
+# CI / docs / misc
+# ============================================
+.github
+docs
+*.log
+logs/
+tmp/
+.cache/
+Dockerfile
+.dockerignore

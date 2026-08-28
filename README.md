@@ -25,6 +25,31 @@ HTTP 层、账户服务、moderation 接口、SQLite repository 分离。服务�
 
 `docker build -t llm-auth-demo .` 后运行时将 `/app/data` 挂载为持久卷，并通过环境变量注入管理员和 LLM 配置。首次启动初始化管理员，之后不会覆盖已有账号。部署后依次验证匿名 A/B、member A/B、admin A/B、退出和过期会话。
 
+## CI/CD 自动部署
+
+推送到 `main` 的提交会依次触发两个流水线（方式与 gin 博客项目一致）：
+
+1. **CI**（`.github/workflows/ci.yml`）：Go 后端 gofmt/vet/build/race 测试并上传覆盖率；Vue 前端构建与测试；部署脚本与生产 Compose 校验；两个生产镜像的 Buildx 构建校验（不推送）。
+2. **Release and Deploy**（`.github/workflows/release-deploy.yml`）：CI 通过后构建并推送 `ghcr.io/fcy222fcy/llm-auth-demo-backend` 与 `llm-auth-demo-nginx`（tag 为 `sha-<commit>` 与 `latest`），随后 SSH 到生产服务器执行 `deploy/deploy.sh`（拉取镜像 → 启动 → 健康检查 → 失败自动回滚到上一版本）。
+
+### 生产服务器准备
+
+- 部署目录（`DEPLOY_PATH`）下的 `docker-compose.prod.yml` 与 `deploy.sh` 由流水线自动同步；
+- `deploy/.env`：从根目录 `.env.example` 复制并填写 `LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL`、`ADMIN_USERNAME`、`ADMIN_PASSWORD`；HTTPS 下建议 `COOKIE_SECURE=true`；
+- `deploy/ssl/`：放入 `fullchain.pem` 与 `privkey.pem`（如 certbot 签发），nginx 网关以 HTTPS 提供 `login.fcyan.xyz`；
+- 域名 `login.fcyan.xyz` 的 A 记录指向服务器，网关默认映射 80/443（`GATEWAY_PORT` 可调）。
+
+### GitHub Actions 配置
+
+仓库 Settings → Secrets and variables → Actions 中需配置：
+
+| 类型 | 名称 | 说明 |
+| --- | --- | --- |
+| Secret | `SSH_HOST` / `SSH_PORT` / `SSH_USER` | 服务器 SSH 连接信息 |
+| Secret | `SSH_PRIVATE_KEY` / `SSH_KNOWN_HOSTS` | 部署用 ed25519 私钥与 `known_hosts` |
+| Secret | `GHCR_USERNAME` / `GHCR_TOKEN` | 服务器登录 GHCR 的账号与 PAT（`read:packages`） |
+| Variable | `DEPLOY_PATH` | 服务器部署目录，如 `/opt/llm-auth-demo` |
+
 ## 验证边界
 
 `APP_ENV=test` 下使用 fake moderation 验证流程；未提供真实 LLM 配置前，不宣称具体供应商运行时已验证。详见 `docs/llm-moderation.md`。

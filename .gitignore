@@ -1,6 +1,12 @@
 .env
+.env.*
+!.env.example
+.idea/
 data/
 web/node_modules/
 web/dist/
 .cache/
 *.db
+deploy/.env
+deploy/ssl/
+deploy/.release
