@@ -1,13 +1,13 @@
 FROM node:22-alpine AS web
 WORKDIR /src/web
 COPY web/package*.json ./
-RUN npm ci
+RUN npm ci --registry=https://registry.npmmirror.com
 COPY web/ ./
 RUN npm run build
 FROM golang:1.24-alpine AS build
 WORKDIR /src
 COPY server/ ./server/
-RUN cd server && go mod download && CGO_ENABLED=0 go build -o /out/llm-auth-demo ./cmd/server
+RUN cd server && GOPROXY=https://goproxy.cn,direct go mod download && CGO_ENABLED=0 go build -o /out/llm-auth-demo ./cmd/server
 FROM alpine:3.20
 RUN addgroup -S app && adduser -S app -G app
 WORKDIR /app
