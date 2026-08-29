@@ -5,11 +5,20 @@ Go/Gin + SQLite 后端和 Vue 3 前端的登录、会话及固定 RBAC 示例。
 ## 本地运行
 
 ```powershell
-cd web; npm install; npm run build
-cd ../server; go mod tidy; go run ./cmd/server
+Copy-Item .env.example .env
+# 编辑根目录 .env，填写 LLM 和管理员配置
+
+cd web
+npm ci
+npm run build
+
+cd ../server
+go run ./cmd/server
 ```
 
 生产构建后的前端由 Go 服务托管（完整静态托管与 API 路由按部署配置启用）。复制 `.env.example` 并配置 LLM 与管理员凭据；不要提交密钥。
+
+服务从 server 目录启动时会自动读取项目根目录的 .env；已经由系统或部署平台注入的环境变量优先，不会被 .env 覆盖。APP_ENV=production 使用真实 LLM，只有测试时才设置 APP_ENV=test 使用假审核器。
 
 ## 架构与安全
 

@@ -1,8 +1,11 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"github.com/joho/godotenv"
 	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -15,6 +18,9 @@ type Config struct {
 }
 
 func Load() (Config, error) {
+	if err := loadDotEnv(); err != nil {
+		return Config{}, err
+	}
 	c := Config{AppEnv: env("APP_ENV", "production"), Addr: env("APP_ADDR", ":8080"), DatabasePath: env("DATABASE_PATH", "./data/app.db"), WebDistDir: env("WEB_DIST_DIR", "../web/dist"), SessionTTL: 24 * time.Hour, LLMTimeout: 8 * time.Second}
 	var e error
 	if v := os.Getenv("SESSION_TTL"); v != "" {
@@ -43,6 +49,20 @@ func Load() (Config, error) {
 	}
 	return c, nil
 }
+
+func loadDotEnv() error {
+	for _, path := range []string{".env", filepath.Join("..", ".env")} {
+		err := godotenv.Load(path)
+		if err == nil {
+			return nil
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("load %s: %w", path, err)
+		}
+	}
+	return nil
+}
+
 func env(k, d string) string {
 	if v := os.Getenv(k); v != "" {
 		return v
